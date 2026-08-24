@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f5f7fb">
-  <title>小小脑力工坊</title>
+  <title>小脑袋智慧屋</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,11 +13,11 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="小小脑力工坊首页">
+    <a class="brand" href="#" aria-label="小脑袋智慧屋首页">
       <span class="brand-mark" aria-hidden="true">
         <i></i><i></i><i></i><i></i><i></i>
       </span>
-      <span>小小脑力工坊</span>
+      <span>小脑袋智慧屋</span>
     </a>
     <div class="topbar-actions">
       <span class="save-state" id="saveState">已自动保存</span>
@@ -52,9 +52,19 @@
             <span><strong>图形数独</strong><small>每行每列不重复</small></span>
             <i class="game-check" data-lucide="check"></i>
           </button>
-          <button class="game-option coming-soon" type="button" disabled>
+          <button class="game-option" type="button" data-game="one-stroke">
             <span class="game-option-icon"><i data-lucide="waypoints"></i></span>
-            <span><strong>一笔画</strong><small>待实现</small></span>
+            <span><strong>一笔画</strong><small>不抬笔走完线段</small></span>
+            <i class="game-check" data-lucide="check"></i>
+          </button>
+          <button class="game-option" type="button" data-game="odd-one">
+            <span class="game-option-icon"><i data-lucide="scan-search"></i></span>
+            <span><strong>找异类</strong><small>发现唯一不同</small></span>
+            <i class="game-check" data-lucide="check"></i>
+          </button>
+          <button class="game-option coming-soon" type="button" disabled>
+            <span class="game-option-icon"><i data-lucide="signpost-big"></i></span>
+            <span><strong>数字迷宫</strong><small>待实现</small></span>
           </button>
         </div>
       </section>
@@ -167,7 +177,7 @@
         <article class="paper portrait" id="paper">
           <header class="paper-header" id="paperHeader">
             <div>
-              <p id="paperKicker">LITTLE MIND / GAME 001</p>
+              <p id="paperKicker">LITTLE BRAIN / GAME 001</p>
               <h2 id="paperTitle">找到通往终点的路</h2>
             </div>
             <div class="paper-fields">

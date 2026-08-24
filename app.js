@@ -66,6 +66,8 @@ const state = {
   connectPoints: [],
   patternRows: [],
   sudokuPuzzle: null,
+  oneStrokePuzzle: null,
+  oddOneRows: [],
   zoom: 0.76,
   maze: null
 };
@@ -1083,11 +1085,224 @@ function renderSudoku() {
   `;
 }
 
+function oneStrokeTemplate() {
+  const easy = {
+    points: [[160, 650], [640, 650], [640, 300], [160, 300], [400, 100]],
+    route: [0, 1, 2, 3, 0, 2, 4, 3]
+  };
+  const medium = {
+    points: [[120, 650], [400, 650], [680, 650], [680, 360], [540, 150], [400, 360], [260, 150], [120, 360]],
+    route: [0, 1, 5, 7, 0, 5, 6, 7, 1, 2, 3, 5, 4, 3]
+  };
+  const hard = {
+    points: [[100, 700], [300, 700], [500, 700], [700, 700], [700, 400], [500, 400], [300, 400], [100, 400], [300, 120], [500, 120]],
+    route: [0, 1, 6, 7, 0, 6, 8, 7, 1, 2, 5, 6, 2, 3, 4, 5, 9, 4]
+  };
+  const expert = {
+    points: [[80, 700], [280, 700], [520, 700], [720, 700], [720, 400], [520, 400], [280, 400], [80, 400], [80, 150], [280, 150], [520, 150], [720, 150]],
+    route: [0, 1, 6, 7, 0, 6, 9, 8, 7, 1, 2, 5, 6, 2, 3, 4, 5, 9, 4, 10, 11, 3, 9, 10, 5, 11]
+  };
+  return { easy, medium, hard, expert }[state.difficulty];
+}
+
+function createOneStrokePuzzle() {
+  const template = oneStrokeTemplate();
+  const flipX = Math.random() > .5;
+  const flipY = Math.random() > .5;
+  const points = template.points.map(([x, y]) => ({
+    x: flipX ? 800 - x : x,
+    y: flipY ? 820 - y : y
+  }));
+  const edges = template.route.slice(1).map((to, index) => ({
+    from: template.route[index],
+    to,
+    step: index + 1
+  }));
+  return {
+    points,
+    edges,
+    route: [...template.route],
+    start: template.route[0],
+    end: template.route[template.route.length - 1]
+  };
+}
+
+function analyzeOneStroke(puzzle) {
+  const degrees = Array(puzzle.points.length).fill(0);
+  const adjacency = Array.from({ length: puzzle.points.length }, () => []);
+  const uniqueEdges = new Set();
+  puzzle.edges.forEach(({ from, to }) => {
+    degrees[from] += 1;
+    degrees[to] += 1;
+    adjacency[from].push(to);
+    adjacency[to].push(from);
+    uniqueEdges.add([Math.min(from, to), Math.max(from, to)].join("-"));
+  });
+  const visited = new Set();
+  const stack = [puzzle.start];
+  while (stack.length) {
+    const node = stack.pop();
+    if (visited.has(node)) continue;
+    visited.add(node);
+    adjacency[node].forEach((next) => stack.push(next));
+  }
+  const oddVertices = degrees
+    .map((degree, index) => ({ degree, index }))
+    .filter(({ degree }) => degree % 2 === 1)
+    .map(({ index }) => index);
+  return {
+    valid: uniqueEdges.size === puzzle.edges.length &&
+      visited.size === puzzle.points.length &&
+      oddVertices.length === 2 &&
+      oddVertices.includes(puzzle.start) &&
+      oddVertices.includes(puzzle.end),
+    oddVertices,
+    uniqueEdgeCount: uniqueEdges.size
+  };
+}
+
+function renderOneStroke() {
+  const game = state.oneStrokePuzzle;
+  if (!game) return;
+  const width = 800;
+  const height = 900;
+  const edges = game.edges.map(({ from, to }) => {
+    const start = game.points[from];
+    const end = game.points[to];
+    return `<path d="M${start.x} ${start.y}L${end.x} ${end.y}" fill="none" stroke="${state.color}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
+  const answer = state.showSolution
+    ? game.edges.map(({ from, to, step }) => {
+      const start = game.points[from];
+      const end = game.points[to];
+      const midX = (start.x + end.x) / 2;
+      const midY = (start.y + end.y) / 2;
+      const length = Math.max(1, Math.hypot(end.x - start.x, end.y - start.y));
+      const offset = step % 2 === 0 ? 14 : -14;
+      const x = midX - (end.y - start.y) / length * offset;
+      const y = midY + (end.x - start.x) / length * offset;
+      return `
+        <circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="#F54A45" stroke-width="2"/>
+        <text x="${x}" y="${y + 4}" text-anchor="middle" fill="#F54A45" font-family="DM Mono, monospace" font-size="10" font-weight="500">${step}</text>
+      `;
+    }).join("")
+    : "";
+  const nodes = game.points.map((point, index) => {
+    const isStart = index === game.start;
+    const isEnd = index === game.end;
+    const fill = isStart ? "#34C724" : isEnd ? "#F54A45" : "#fff";
+    const label = isStart
+      ? `<text x="${point.x}" y="${point.y - 22}" text-anchor="middle" fill="#198C10" font-family="Noto Sans SC, sans-serif" font-size="13" font-weight="600">起点</text>`
+      : isEnd
+        ? `<text x="${point.x}" y="${point.y - 22}" text-anchor="middle" fill="#D9363E" font-family="Noto Sans SC, sans-serif" font-size="13" font-weight="600">终点</text>`
+        : "";
+    return `${label}<circle cx="${point.x}" cy="${point.y}" r="13" fill="${fill}" stroke="#111820" stroke-width="3"/>`;
+  }).join("");
+
+  elements.mazeSheet.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="一笔画游戏图纸">
+      <title>从绿色起点出发，不重复地画完所有线段</title>
+      <text x="${width / 2}" y="45" text-anchor="middle" fill="#646A73" font-family="Noto Sans SC, sans-serif" font-size="16">不抬笔、不重复经过线段，一次画到红色终点</text>
+      ${edges}
+      ${answer}
+      ${nodes}
+    </svg>
+  `;
+}
+
+function oddOneConfig() {
+  return {
+    easy: { rows: 4, options: 4, types: ["shape"] },
+    medium: { rows: 5, options: 5, types: ["shape", "fill"] },
+    hard: { rows: 6, options: 6, types: ["shape", "fill", "rotation", "size"] },
+    expert: { rows: 7, options: 6, types: ["rotation", "size", "fill", "shape"] }
+  }[state.difficulty];
+}
+
+function createOddOneRows() {
+  const config = oddOneConfig();
+  const shapes = ["circle", "square", "triangle", "diamond", "star", "hexagon"];
+  return Array.from({ length: config.rows }, (_, rowIndex) => {
+    const type = config.types[rowIndex % config.types.length];
+    const baseShape = type === "rotation" ? "triangle" : shapes[randomInt(shapes.length)];
+    let oddShape = shapes[randomInt(shapes.length)];
+    while (oddShape === baseShape) oddShape = shapes[randomInt(shapes.length)];
+    const oddIndex = randomInt(config.options);
+    const tokens = Array.from({ length: config.options }, (_, index) => {
+      const odd = index === oddIndex;
+      return {
+        shape: type === "shape" && odd ? oddShape : baseShape,
+        filled: type === "fill" && odd,
+        rotation: type === "rotation" && odd ? 180 : 0,
+        scale: type === "size" && odd ? .7 : 1
+      };
+    });
+    return { type, oddIndex, tokens };
+  });
+}
+
+function oddTokenSignature(token) {
+  return [token.shape, token.filled, token.rotation, token.scale].join("|");
+}
+
+function analyzeOddOneRows(rows) {
+  return rows.every((row) => {
+    const counts = new Map();
+    row.tokens.forEach((token) => {
+      const signature = oddTokenSignature(token);
+      counts.set(signature, (counts.get(signature) || 0) + 1);
+    });
+    const oddSignature = oddTokenSignature(row.tokens[row.oddIndex]);
+    return counts.size === 2 && counts.get(oddSignature) === 1;
+  });
+}
+
+function oddTokenMarkup(token, x, y, size) {
+  const markup = shapeMarkup(token.shape, x, y, size * token.scale, token.filled);
+  return token.rotation
+    ? `<g transform="rotate(${token.rotation} ${x} ${y})">${markup}</g>`
+    : markup;
+}
+
+function renderOddOne() {
+  const rows = state.oddOneRows;
+  const width = 800;
+  const height = 930;
+  const top = 100;
+  const rowHeight = Math.min(125, 760 / rows.length);
+  const markup = rows.map((row, rowIndex) => {
+    const y = top + rowIndex * rowHeight;
+    const gap = 610 / Math.max(1, row.tokens.length - 1);
+    const items = row.tokens.map((token, index) => {
+      const x = 105 + index * gap;
+      const answer = state.showSolution && index === row.oddIndex
+        ? `<circle cx="${x}" cy="${y}" r="39" fill="none" stroke="#F54A45" stroke-width="4"/>`
+        : "";
+      return `${oddTokenMarkup(token, x, y, 50)}${answer}`;
+    }).join("");
+    return `
+      <text x="35" y="${y + 5}" fill="#8F959E" font-family="DM Mono, monospace" font-size="13">${rowIndex + 1}</text>
+      ${items}
+      ${rowIndex < rows.length - 1 ? `<path d="M65 ${y + rowHeight / 2}H735" stroke="#E5E6EB" stroke-width="1"/>` : ""}
+    `;
+  }).join("");
+
+  elements.mazeSheet.innerHTML = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="找异类游戏图纸">
+      <title>圈出每行中唯一不同的图形</title>
+      <text x="${width / 2}" y="45" text-anchor="middle" fill="#646A73" font-family="Noto Sans SC, sans-serif" font-size="16">仔细观察，圈出每行中唯一不同的图形</text>
+      ${markup}
+    </svg>
+  `;
+}
+
 function renderCurrentGame() {
   if (state.gameType === "difference") renderDifference();
   else if (state.gameType === "connect") renderConnect();
   else if (state.gameType === "pattern") renderPattern();
   else if (state.gameType === "sudoku") renderSudoku();
+  else if (state.gameType === "one-stroke") renderOneStroke();
+  else if (state.gameType === "odd-one") renderOddOne();
   else renderMaze();
 }
 
@@ -1096,11 +1311,13 @@ function updateGameUI() {
   const isConnect = state.gameType === "connect";
   const isPattern = state.gameType === "pattern";
   const isSudoku = state.gameType === "sudoku";
+  const isOneStroke = state.gameType === "one-stroke";
+  const isOddOne = state.gameType === "odd-one";
   const needsImage = isDifference || isConnect;
   $$("#gameTypeControl [data-game]").forEach((button) => {
     button.classList.toggle("active", button.dataset.game === state.gameType);
   });
-  elements.imageSection.classList.toggle("is-hidden", isPattern || isSudoku);
+  elements.imageSection.classList.toggle("is-hidden", isPattern || isSudoku || isOneStroke || isOddOne);
   elements.imageRequirement.textContent = needsImage ? "必需" : "可选";
   elements.uploadHint.textContent = isDifference
     ? "分析画面并生成协调差异"
@@ -1120,7 +1337,11 @@ function updateGameUI() {
         ? "题目数量"
         : isSudoku
           ? "棋盘难度"
-          : "难度";
+          : isOneStroke
+            ? "图形复杂度"
+            : isOddOne
+              ? "辨别难度"
+              : "难度";
   elements.colorLabel.textContent = isDifference ? "答案标记色" : "图形颜色";
   elements.solutionLabel.textContent = isDifference
     ? "显示答案标记"
@@ -1130,7 +1351,11 @@ function updateGameUI() {
         ? "显示正确答案"
         : isSudoku
           ? "显示完整答案"
-          : "显示答案路径";
+          : isOneStroke
+            ? "显示行走顺序"
+            : isOddOne
+              ? "显示答案位置"
+              : "显示答案路径";
   elements.solutionHint.textContent = isDifference
     ? "在不同位置显示圆圈"
     : isConnect
@@ -1139,34 +1364,46 @@ function updateGameUI() {
         ? "圈出每题的正确选项"
         : isSudoku
           ? "用浅色补全空白格"
-          : "打印时保留虚线路径";
+          : isOneStroke
+            ? "在线段旁标出步骤编号"
+            : isOddOne
+              ? "圈出每行中不同的图形"
+              : "打印时保留虚线路径";
   elements.generateLabel.textContent = {
     maze: "生成迷宫",
     difference: "生成找不同",
     connect: "生成连点成画",
     pattern: "生成规律游戏",
-    sudoku: "生成图形数独"
+    sudoku: "生成图形数独",
+    "one-stroke": "生成一笔画",
+    "odd-one": "生成找异类"
   }[state.gameType];
   elements.paperKicker.textContent = {
-    maze: "LITTLE MIND / MAZE",
-    difference: "LITTLE MIND / SPOT THE DIFFERENCE",
-    connect: "LITTLE MIND / CONNECT THE DOTS",
-    pattern: "LITTLE MIND / PATTERN",
-    sudoku: "LITTLE MIND / SHAPE SUDOKU"
+    maze: "LITTLE BRAIN / MAZE",
+    difference: "LITTLE BRAIN / SPOT THE DIFFERENCE",
+    connect: "LITTLE BRAIN / CONNECT THE DOTS",
+    pattern: "LITTLE BRAIN / PATTERN",
+    sudoku: "LITTLE BRAIN / SHAPE SUDOKU",
+    "one-stroke": "LITTLE BRAIN / ONE STROKE",
+    "odd-one": "LITTLE BRAIN / ODD ONE OUT"
   }[state.gameType];
   elements.paperTitle.textContent = {
     maze: "找到通往终点的路",
     difference: `找出 ${differenceCount()} 处不同`,
     connect: `按顺序连接 1–${connectPointCount()}`,
     pattern: "观察规律，选出正确图形",
-    sudoku: "完成图形数独"
+    sudoku: "完成图形数独",
+    "one-stroke": "一笔画完所有线",
+    "odd-one": "找出唯一不同的图形"
   }[state.gameType];
   elements.paperFooterText.textContent = {
     maze: "START 从绿色圆点开始",
     difference: "仔细观察两张图片，把不同之处圈出来",
     connect: "从 1 开始，最后把终点连回 1",
     pattern: "从 A、B、C 中圈出正确答案",
-    sudoku: "每行、每列、每个粗线宫格中的图形不能重复"
+    sudoku: "每行、每列、每个粗线宫格中的图形不能重复",
+    "one-stroke": "从绿色起点开始，不抬笔、不重复经过线段",
+    "odd-one": "仔细比较形状、方向、大小与填充"
   }[state.gameType];
 }
 
@@ -1179,9 +1416,13 @@ function updatePaper() {
     difference: `DIFFERENCES ${String(differenceCount()).padStart(2, "0")}`,
     connect: `DOTS ${String(connectPointCount()).padStart(2, "0")}`,
     pattern: `QUESTIONS ${String(patternQuestionCount()).padStart(2, "0")}`,
-    sudoku: `GRID ${sudokuConfig().size} × ${sudokuConfig().size}`
+    sudoku: `GRID ${sudokuConfig().size} × ${sudokuConfig().size}`,
+    "one-stroke": `EDGES ${String(state.oneStrokePuzzle?.edges.length || 0).padStart(2, "0")}`,
+    "odd-one": `QUESTIONS ${String(state.oddOneRows.length).padStart(2, "0")}`
   }[state.gameType];
   document.documentElement.style.setProperty("--paper-scale", state.zoom);
+  const paperPixelWidth = state.orientation === "portrait" ? 794 : 1123;
+  document.documentElement.style.setProperty("--paper-scaled-width", `${paperPixelWidth * state.zoom}px`);
   elements.zoomValue.textContent = `${Math.round(state.zoom * 100)}%`;
   const { cols, rows } = dimensions();
   const orientationLabel = state.orientation === "portrait" ? "A4 纵向" : "A4 横向";
@@ -1191,7 +1432,9 @@ function updatePaper() {
     difference: `找不同 · ${differenceCount()} 处 · ${orientationLabel}`,
     connect: `连点成画 · ${connectPointCount()} 点 · ${orientationLabel}`,
     pattern: `规律游戏 · ${patternQuestionCount()} 题 · ${orientationLabel}`,
-    sudoku: `图形数独 · ${sudokuConfig().size} × ${sudokuConfig().size} · ${orientationLabel}`
+    sudoku: `图形数独 · ${sudokuConfig().size} × ${sudokuConfig().size} · ${orientationLabel}`,
+    "one-stroke": `一笔画 · ${state.oneStrokePuzzle?.edges.length || 0} 条线 · ${orientationLabel}`,
+    "odd-one": `找异类 · ${state.oddOneRows.length} 题 · ${orientationLabel}`
   }[state.gameType];
   let printStyle = $("#printPageStyle");
   if (!printStyle) {
@@ -1240,6 +1483,12 @@ function generateCurrentGame(showNotice = false) {
   } else if (state.gameType === "sudoku") {
     state.sudokuPuzzle = createSudokuPuzzle();
     renderSudoku();
+  } else if (state.gameType === "one-stroke") {
+    state.oneStrokePuzzle = createOneStrokePuzzle();
+    renderOneStroke();
+  } else if (state.gameType === "odd-one") {
+    state.oddOneRows = createOddOneRows();
+    renderOddOne();
   } else {
     generateMaze();
   }
@@ -1252,7 +1501,9 @@ function generateCurrentGame(showNotice = false) {
       difference: "已生成新的找不同图纸",
       connect: "已生成新的连点成画",
       pattern: "已生成新的规律游戏",
-      sudoku: "已生成新的图形数独"
+      sudoku: "已生成新的图形数独",
+      "one-stroke": "已生成新的一笔画",
+      "odd-one": "已生成新的找异类图纸"
     }[state.gameType]);
   }
 }
@@ -1488,7 +1739,7 @@ function loadPreferences() {
   try {
     const preferences = JSON.parse(localStorage.getItem("mazepress-preferences"));
     if (!preferences) return;
-    if (["maze", "pattern", "sudoku"].includes(preferences.gameType)) {
+    if (["maze", "pattern", "sudoku", "one-stroke", "odd-one"].includes(preferences.gameType)) {
       state.gameType = preferences.gameType;
     }
     if (DIFFICULTIES[preferences.difficulty]) setDifficulty(preferences.difficulty);
@@ -1640,7 +1891,7 @@ $("#zoomIn").addEventListener("click", () => adjustZoom(.08));
 $("#zoomOut").addEventListener("click", () => adjustZoom(-.08));
 $("#fitPage").addEventListener("click", fitPage);
 window.addEventListener("resize", () => {
-  if (window.innerWidth > 900) fitPage();
+  fitPage();
 });
 
 loadPreferences();

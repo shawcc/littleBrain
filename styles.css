@@ -901,6 +901,10 @@ input[type="color"]::-webkit-color-swatch {
     border-right: 0;
   }
 
+  .sidebar-footer {
+    position: static;
+  }
+
   .canvas-area {
     height: 760px;
   }
@@ -911,6 +915,12 @@ input[type="color"]::-webkit-color-swatch {
 
   .paper-stage {
     padding-inline: 16px;
+  }
+
+  .paper {
+    margin-right: 0;
+    margin-left: max(0px, calc((100% - var(--paper-scaled-width)) / 2));
+    transform-origin: top left;
   }
 }
 
@@ -925,6 +935,20 @@ input[type="color"]::-webkit-color-swatch {
 
   .control-section {
     padding-inline: 16px;
+  }
+
+  .game-option {
+    min-height: 64px;
+  }
+
+  .segmented button,
+  select,
+  .sidebar-footer button {
+    min-height: 44px;
+  }
+
+  .sidebar-footer {
+    padding: 12px 16px 18px;
   }
 
   .prompt-examples button {
