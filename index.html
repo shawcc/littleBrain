@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>小小脑力工坊</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="小小脑力工坊首页">
+      <span class="brand-mark" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </span>
+      <span>小小脑力工坊</span>
+    </a>
+    <div class="topbar-actions">
+      <span class="save-state" id="saveState">已自动保存</span>
+      <button class="icon-button" id="regenerateTop" type="button" title="重新生成" aria-label="重新生成">
+        <i data-lucide="refresh-cw"></i>
+      </button>
+      <button class="primary-button" id="printTop" type="button">
+        <i data-lucide="printer"></i>
+        打印
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="益智游戏设置">
+      <section class="control-section game-section">
+        <p class="eyebrow">选择游戏</p>
+        <h1>今天一起玩什么？</h1>
+        <div class="game-grid" id="gameTypeControl">
+          <button class="game-option active" type="button" data-game="maze">
+            <span class="game-option-icon"><i data-lucide="route"></i></span>
+            <span><strong>迷宫</strong><small>找到正确路线</small></span>
+            <i class="game-check" data-lucide="check"></i>
+          </button>
+          <button class="game-option" type="button" data-game="pattern">
+            <span class="game-option-icon"><i data-lucide="shapes"></i></span>
+            <span><strong>规律游戏</strong><small>发现图形规律</small></span>
+            <i class="game-check" data-lucide="check"></i>
+          </button>
+          <button class="game-option" type="button" data-game="sudoku">
+            <span class="game-option-icon"><i data-lucide="grid-3x3"></i></span>
+            <span><strong>图形数独</strong><small>每行每列不重复</small></span>
+            <i class="game-check" data-lucide="check"></i>
+          </button>
+          <button class="game-option coming-soon" type="button" disabled>
+            <span class="game-option-icon"><i data-lucide="waypoints"></i></span>
+            <span><strong>一笔画</strong><small>待实现</small></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="control-section" id="imageSection">
+        <div class="section-heading">
+          <h2>参考图片</h2>
+          <span class="optional" id="imageRequirement">可选</span>
+        </div>
+        <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+        <button class="upload-zone" id="uploadZone" type="button">
+          <span class="upload-icon"><i data-lucide="image-plus"></i></span>
+          <span>
+            <strong>上传主体图片</strong>
+            <small id="uploadHint">自动提取轮廓与主色</small>
+          </span>
+        </button>
+        <div class="image-preview is-hidden" id="imagePreview">
+          <img id="previewImage" alt="已上传的参考图片">
+          <div>
+            <strong id="imageName">参考图片</strong>
+            <small id="imageModeText">轮廓模式已启用</small>
+          </div>
+          <button class="icon-button" id="removeImage" type="button" title="移除图片" aria-label="移除图片">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </section>
+
+      <section class="control-section settings">
+        <h2>图纸设置</h2>
+        <label class="field">
+            <span id="difficultyLabel">难度</span>
+          <div class="segmented" id="difficultyControl">
+            <button type="button" data-value="easy">简单</button>
+            <button type="button" data-value="medium" class="active">中等</button>
+            <button type="button" data-value="hard">困难</button>
+            <button type="button" data-value="expert">专家</button>
+          </div>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>纸张方向</span>
+            <select id="orientation">
+              <option value="portrait">纵向 A4</option>
+              <option value="landscape">横向 A4</option>
+            </select>
+          </label>
+          <label class="field">
+            <span id="colorLabel">线条颜色</span>
+            <span class="color-input-wrap">
+              <input id="color" type="color" value="#1456f0">
+              <input id="colorText" type="text" value="#1456F0" maxlength="7" aria-label="颜色值">
+            </span>
+          </label>
+        </div>
+
+        <label class="toggle-row">
+          <span>
+            <strong id="solutionLabel">显示答案路径</strong>
+            <small id="solutionHint">打印时保留虚线路径</small>
+          </span>
+          <input id="solutionToggle" type="checkbox">
+          <i aria-hidden="true"></i>
+        </label>
+        <label class="toggle-row">
+          <span>
+            <strong>打印标题</strong>
+            <small>保留姓名与用时栏</small>
+          </span>
+          <input id="titleToggle" type="checkbox" checked>
+          <i aria-hidden="true"></i>
+        </label>
+      </section>
+
+      <section class="sidebar-footer">
+        <button class="secondary-button" id="downloadSvg" type="button">
+          <i data-lucide="download"></i>
+          下载 SVG
+        </button>
+        <button class="primary-button" id="generate" type="button">
+          <i data-lucide="sparkles"></i>
+          <span id="generateLabel">生成迷宫</span>
+        </button>
+      </section>
+    </aside>
+
+    <section class="canvas-area" aria-label="打印预览">
+      <div class="canvas-toolbar">
+        <div>
+          <span class="status-dot"></span>
+          <span id="mazeMeta">中等 · 24 × 34 · A4 纵向</span>
+        </div>
+        <div class="zoom-control">
+          <button class="icon-button" id="zoomOut" type="button" title="缩小" aria-label="缩小">
+            <i data-lucide="minus"></i>
+          </button>
+          <span id="zoomValue">76%</span>
+          <button class="icon-button" id="zoomIn" type="button" title="放大" aria-label="放大">
+            <i data-lucide="plus"></i>
+          </button>
+          <button class="icon-button" id="fitPage" type="button" title="适合页面" aria-label="适合页面">
+            <i data-lucide="scan"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="paper-stage" id="paperStage">
+        <article class="paper portrait" id="paper">
+          <header class="paper-header" id="paperHeader">
+            <div>
+              <p id="paperKicker">LITTLE MIND / GAME 001</p>
+              <h2 id="paperTitle">找到通往终点的路</h2>
+            </div>
+            <div class="paper-fields">
+              <span>姓名 __________</span>
+              <span>用时 __________</span>
+            </div>
+          </header>
+          <div class="maze-sheet" id="mazeSheet" aria-label="益智游戏图纸"></div>
+          <footer class="paper-footer">
+            <span id="paperFooterText">START 从绿色圆点开始</span>
+            <span id="paperDifficulty">DIFFICULTY 02 / 04</span>
+          </footer>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
