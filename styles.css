@@ -55,8 +55,8 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 56px;
-  padding: 0 18px 0 20px;
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
   background: rgba(255, 255, 255, .95);
   box-shadow: 0 1px 2px rgba(31, 35, 41, .03);
@@ -179,7 +179,8 @@ input:focus-visible {
 .workspace {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  height: calc(100vh - 56px);
+  height: calc(100vh - 56px - env(safe-area-inset-top));
+  height: calc(100dvh - 56px - env(safe-area-inset-top));
 }
 
 .sidebar {
@@ -224,6 +225,10 @@ input:focus-visible {
   text-align: left;
   cursor: pointer;
   transition: border-color .16s ease, background-color .16s ease;
+}
+
+.game-option:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .game-option:hover:not(:disabled) {
@@ -926,11 +931,16 @@ input[type="color"]::-webkit-color-swatch {
 
 @media (max-width: 560px) {
   .topbar {
-    padding-inline: 14px;
+    padding-right: max(14px, env(safe-area-inset-right));
+    padding-left: max(14px, env(safe-area-inset-left));
   }
 
   .topbar-actions > .icon-button {
     display: none;
+  }
+
+  .topbar .primary-button {
+    min-height: 44px;
   }
 
   .control-section {
@@ -938,7 +948,7 @@ input[type="color"]::-webkit-color-swatch {
   }
 
   .game-option {
-    min-height: 64px;
+    min-height: 68px;
   }
 
   .segmented button,
@@ -948,7 +958,12 @@ input[type="color"]::-webkit-color-swatch {
   }
 
   .sidebar-footer {
-    padding: 12px 16px 18px;
+    position: sticky;
+    z-index: 8;
+    bottom: 0;
+    padding: 12px 16px max(18px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, .97);
+    box-shadow: 0 -1px 0 var(--line-light), 0 -10px 24px rgba(31, 35, 41, .06);
   }
 
   .prompt-examples button {
@@ -965,6 +980,32 @@ input[type="color"]::-webkit-color-swatch {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .game-option,
+  .toggle-row {
+    min-height: 68px;
+  }
+
+  .primary-button,
+  .secondary-button,
+  .segmented button,
+  select {
+    min-height: 44px;
+  }
+
+  .game-option:hover:not(:disabled),
+  .primary-button:hover,
+  .secondary-button:hover,
+  .icon-button:hover {
+    transform: none;
   }
 }
 

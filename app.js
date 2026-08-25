@@ -67,7 +67,7 @@ const state = {
   patternRows: [],
   sudokuPuzzle: null,
   oneStrokePuzzle: null,
-  oddOneRows: [],
+  numberMaze: null,
   zoom: 0.76,
   maze: null
 };
@@ -1210,88 +1210,198 @@ function renderOneStroke() {
   `;
 }
 
-function oddOneConfig() {
+function numberMazeConfig() {
   return {
-    easy: { rows: 4, options: 4, types: ["shape"] },
-    medium: { rows: 5, options: 5, types: ["shape", "fill"] },
-    hard: { rows: 6, options: 6, types: ["shape", "fill", "rotation", "size"] },
-    expert: { rows: 7, options: 6, types: ["rotation", "size", "fill", "shape"] }
+    easy: { size: 5, maxStep: 2, minMoves: 5, density: .76 },
+    medium: { size: 6, maxStep: 3, minMoves: 6, density: .82 },
+    hard: { size: 7, maxStep: 4, minMoves: 7, density: .87 },
+    expert: { size: 8, maxStep: 5, minMoves: 8, density: .9 }
   }[state.difficulty];
 }
 
-function createOddOneRows() {
-  const config = oddOneConfig();
-  const shapes = ["circle", "square", "triangle", "diamond", "star", "hexagon"];
-  return Array.from({ length: config.rows }, (_, rowIndex) => {
-    const type = config.types[rowIndex % config.types.length];
-    const baseShape = type === "rotation" ? "triangle" : shapes[randomInt(shapes.length)];
-    let oddShape = shapes[randomInt(shapes.length)];
-    while (oddShape === baseShape) oddShape = shapes[randomInt(shapes.length)];
-    const oddIndex = randomInt(config.options);
-    const tokens = Array.from({ length: config.options }, (_, index) => {
-      const odd = index === oddIndex;
-      return {
-        shape: type === "shape" && odd ? oddShape : baseShape,
-        filled: type === "fill" && odd,
-        rotation: type === "rotation" && odd ? 180 : 0,
-        scale: type === "size" && odd ? .7 : 1
-      };
-    });
-    return { type, oddIndex, tokens };
-  });
+function numberMazeMoves(game, row, col) {
+  const value = game.grid[row]?.[col];
+  if (!Number.isInteger(value) || value <= 0) return [];
+  return [
+    [row, col + value],
+    [row + value, col]
+  ].filter(([nextRow, nextCol]) => (
+    nextRow < game.size &&
+    nextCol < game.size &&
+    game.grid[nextRow][nextCol] !== null
+  ));
 }
 
-function oddTokenSignature(token) {
-  return [token.shape, token.filled, token.rotation, token.scale].join("|");
+function analyzeNumberMaze(game) {
+  const memo = new Map();
+  const goal = game.size - 1;
+  const countFrom = (row, col) => {
+    if (row === goal && col === goal) return 1;
+    const cellKey = key(row, col);
+    if (memo.has(cellKey)) return memo.get(cellKey);
+    let total = 0;
+    for (const [nextRow, nextCol] of numberMazeMoves(game, row, col)) {
+      total += countFrom(nextRow, nextCol);
+      if (total > 1) break;
+    }
+    const capped = Math.min(2, total);
+    memo.set(cellKey, capped);
+    return capped;
+  };
+
+  const solutionCount = countFrom(0, 0);
+  const path = [[0, 0]];
+  let row = 0;
+  let col = 0;
+  while (solutionCount === 1 && (row !== goal || col !== goal)) {
+    const choices = numberMazeMoves(game, row, col)
+      .filter(([nextRow, nextCol]) => countFrom(nextRow, nextCol) > 0);
+    if (choices.length !== 1) break;
+    [row, col] = choices[0];
+    path.push([row, col]);
+  }
+
+  return {
+    valid: solutionCount === 1 && row === goal && col === goal,
+    solutionCount,
+    path
+  };
 }
 
-function analyzeOddOneRows(rows) {
-  return rows.every((row) => {
-    const counts = new Map();
-    row.tokens.forEach((token) => {
-      const signature = oddTokenSignature(token);
-      counts.set(signature, (counts.get(signature) || 0) + 1);
-    });
-    const oddSignature = oddTokenSignature(row.tokens[row.oddIndex]);
-    return counts.size === 2 && counts.get(oddSignature) === 1;
-  });
+function createNumberMaze() {
+  const config = numberMazeConfig();
+  const { size, maxStep, minMoves, density } = config;
+
+  const buildPathGame = () => {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const grid = Array.from({ length: size }, () => Array(size).fill(null));
+      const path = [[0, 0]];
+      let row = 0;
+      let col = 0;
+
+      while ((row !== size - 1 || col !== size - 1) && path.length < size * 3) {
+        const candidates = [];
+        for (let step = 1; step <= maxStep; step += 1) {
+          if (col + step < size) candidates.push({ row, col: col + step, step });
+          if (row + step < size) candidates.push({ row: row + step, col, step });
+        }
+        const filtered = candidates.filter((move) => (
+          (move.row !== size - 1 || move.col !== size - 1) ||
+          path.length >= minMoves
+        ));
+        if (!filtered.length) break;
+        const shortMoves = filtered.filter((move) => move.step <= 2);
+        const pool = shortMoves.length && Math.random() < .76 ? shortMoves : filtered;
+        const next = pool[randomInt(pool.length)];
+        grid[row][col] = next.step;
+        row = next.row;
+        col = next.col;
+        path.push([row, col]);
+      }
+
+      if (row !== size - 1 || col !== size - 1 || path.length - 1 < minMoves) continue;
+      grid[size - 1][size - 1] = 0;
+      const game = { ...config, grid };
+      const analysis = analyzeNumberMaze(game);
+      if (analysis.valid) return game;
+    }
+
+    const grid = Array.from({ length: size }, () => Array(size).fill(null));
+    for (let col = 0; col < size - 1; col += 1) grid[0][col] = 1;
+    for (let row = 0; row < size - 1; row += 1) grid[row][size - 1] = 1;
+    grid[size - 1][size - 1] = 0;
+    return { ...config, grid };
+  };
+
+  const game = buildPathGame();
+  const emptyCells = shuffle(
+    game.grid.flatMap((row, rowIndex) => (
+      row.flatMap((value, colIndex) => value === null ? [[rowIndex, colIndex]] : [])
+    ))
+  );
+  const targetCount = Math.round(size * size * density);
+  let numberCount = size * size - emptyCells.length;
+
+  for (const [row, col] of emptyCells) {
+    if (numberCount >= targetCount) break;
+    const values = shuffle(Array.from({ length: maxStep }, (_, index) => index + 1));
+    for (const value of values) {
+      game.grid[row][col] = value;
+      if (analyzeNumberMaze(game).valid) {
+        numberCount += 1;
+        break;
+      }
+      game.grid[row][col] = null;
+    }
+  }
+
+  const analysis = analyzeNumberMaze(game);
+  return {
+    ...game,
+    solution: analysis.path,
+    solutionCount: analysis.solutionCount
+  };
 }
 
-function oddTokenMarkup(token, x, y, size) {
-  const markup = shapeMarkup(token.shape, x, y, size * token.scale, token.filled);
-  return token.rotation
-    ? `<g transform="rotate(${token.rotation} ${x} ${y})">${markup}</g>`
-    : markup;
-}
-
-function renderOddOne() {
-  const rows = state.oddOneRows;
+function renderNumberMaze() {
+  const game = state.numberMaze;
+  if (!game) return;
   const width = 800;
   const height = 930;
-  const top = 100;
-  const rowHeight = Math.min(125, 760 / rows.length);
-  const markup = rows.map((row, rowIndex) => {
-    const y = top + rowIndex * rowHeight;
-    const gap = 610 / Math.max(1, row.tokens.length - 1);
-    const items = row.tokens.map((token, index) => {
-      const x = 105 + index * gap;
-      const answer = state.showSolution && index === row.oddIndex
-        ? `<circle cx="${x}" cy="${y}" r="39" fill="none" stroke="#F54A45" stroke-width="4"/>`
-        : "";
-      return `${oddTokenMarkup(token, x, y, 50)}${answer}`;
-    }).join("");
-    return `
-      <text x="35" y="${y + 5}" fill="#8F959E" font-family="DM Mono, monospace" font-size="13">${rowIndex + 1}</text>
-      ${items}
-      ${rowIndex < rows.length - 1 ? `<path d="M65 ${y + rowHeight / 2}H735" stroke="#E5E6EB" stroke-width="1"/>` : ""}
-    `;
-  }).join("");
+  const gridSize = 650;
+  const left = (width - gridSize) / 2;
+  const top = 112;
+  const cellSize = gridSize / game.size;
+  const fontSize = Math.min(34, cellSize * .36);
+  const cellBackgrounds = [];
+  const cellLabels = [];
+
+  game.grid.forEach((row, rowIndex) => {
+    row.forEach((value, colIndex) => {
+      const x = left + colIndex * cellSize;
+      const y = top + rowIndex * cellSize;
+      const isStart = rowIndex === 0 && colIndex === 0;
+      const isGoal = rowIndex === game.size - 1 && colIndex === game.size - 1;
+      const fill = value === null ? "url(#blockedCell)" : isStart ? "#F0FAF4" : isGoal ? "#FFF3F1" : "#FFFFFF";
+      const stroke = isStart ? "#27A35A" : isGoal ? "#F54A45" : "#C9CDD4";
+      const strokeWidth = isStart || isGoal ? 3 : 1.5;
+      cellBackgrounds.push(
+        `<rect x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`
+      );
+      if (value === null) return;
+      if (isStart) {
+        cellLabels.push(`<text x="${x + 10}" y="${y + 18}" fill="#237B4B" font-family="DM Mono, monospace" font-size="11" font-weight="600">START</text>`);
+      }
+      if (isGoal) {
+        cellLabels.push(`<text x="${x + cellSize / 2}" y="${y + cellSize / 2 + 5}" text-anchor="middle" fill="#D83931" font-family="DM Mono, monospace" font-size="${Math.min(18, cellSize * .24)}" font-weight="600">GOAL</text>`);
+      } else {
+        cellLabels.push(`<text x="${x + cellSize / 2}" y="${y + cellSize / 2 + fontSize * .34}" text-anchor="middle" fill="${state.color}" font-family="DM Mono, monospace" font-size="${fontSize}" font-weight="500">${value}</text>`);
+      }
+    });
+  });
+
+  const solutionPoints = game.solution
+    .map(([row, col]) => `${left + (col + .5) * cellSize},${top + (row + .5) * cellSize}`)
+    .join(" ");
+  const solutionMarkup = state.showSolution
+    ? `<polyline points="${solutionPoints}" fill="none" stroke="#F54A45" stroke-width="${Math.max(6, cellSize * .08)}" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>`
+    : "";
 
   elements.mazeSheet.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="找异类游戏图纸">
-      <title>圈出每行中唯一不同的图形</title>
-      <text x="${width / 2}" y="45" text-anchor="middle" fill="#646A73" font-family="Noto Sans SC, sans-serif" font-size="16">仔细观察，圈出每行中唯一不同的图形</text>
-      ${markup}
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="唯一解数字迷宫图纸" data-game="number-maze" data-solution-count="${game.solutionCount}" data-solution-length="${game.solution.length}">
+      <title>从 START 出发，按数字向右或向下跳到 GOAL</title>
+      <defs>
+        <pattern id="blockedCell" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="10" height="10" fill="#F2F3F5"/>
+          <path d="M0 0V10" stroke="#E1E3E8" stroke-width="3"/>
+        </pattern>
+      </defs>
+      <text x="${width / 2}" y="45" text-anchor="middle" fill="#41464F" font-family="Noto Sans SC, sans-serif" font-size="18" font-weight="600">每次向右或向下，跳当前数字对应的格数</text>
+      <text x="${width / 2}" y="74" text-anchor="middle" fill="#8F959E" font-family="Noto Sans SC, sans-serif" font-size="13">灰格不可进入 · 找到从 START 到 GOAL 的唯一路线</text>
+      ${cellBackgrounds.join("")}
+      ${solutionMarkup}
+      ${cellLabels.join("")}
+      <text x="${width / 2}" y="${top + gridSize + 50}" text-anchor="middle" fill="#646A73" font-family="DM Mono, monospace" font-size="13">MOVE RIGHT OR DOWN · JUMP EXACTLY THE NUMBER OF CELLS</text>
     </svg>
   `;
 }
@@ -1302,7 +1412,7 @@ function renderCurrentGame() {
   else if (state.gameType === "pattern") renderPattern();
   else if (state.gameType === "sudoku") renderSudoku();
   else if (state.gameType === "one-stroke") renderOneStroke();
-  else if (state.gameType === "odd-one") renderOddOne();
+  else if (state.gameType === "number-maze") renderNumberMaze();
   else renderMaze();
 }
 
@@ -1312,12 +1422,12 @@ function updateGameUI() {
   const isPattern = state.gameType === "pattern";
   const isSudoku = state.gameType === "sudoku";
   const isOneStroke = state.gameType === "one-stroke";
-  const isOddOne = state.gameType === "odd-one";
+  const isNumberMaze = state.gameType === "number-maze";
   const needsImage = isDifference || isConnect;
   $$("#gameTypeControl [data-game]").forEach((button) => {
     button.classList.toggle("active", button.dataset.game === state.gameType);
   });
-  elements.imageSection.classList.toggle("is-hidden", isPattern || isSudoku || isOneStroke || isOddOne);
+  elements.imageSection.classList.toggle("is-hidden", isPattern || isSudoku || isOneStroke || isNumberMaze);
   elements.imageRequirement.textContent = needsImage ? "必需" : "可选";
   elements.uploadHint.textContent = isDifference
     ? "分析画面并生成协调差异"
@@ -1339,10 +1449,14 @@ function updateGameUI() {
           ? "棋盘难度"
           : isOneStroke
             ? "图形复杂度"
-            : isOddOne
-              ? "辨别难度"
+            : isNumberMaze
+              ? "棋盘难度"
               : "难度";
-  elements.colorLabel.textContent = isDifference ? "答案标记色" : "图形颜色";
+  elements.colorLabel.textContent = isDifference
+    ? "答案标记色"
+    : isNumberMaze
+      ? "数字颜色"
+      : "图形颜色";
   elements.solutionLabel.textContent = isDifference
     ? "显示答案标记"
     : isConnect
@@ -1353,8 +1467,8 @@ function updateGameUI() {
           ? "显示完整答案"
           : isOneStroke
             ? "显示行走顺序"
-            : isOddOne
-              ? "显示答案位置"
+            : isNumberMaze
+              ? "显示答案路线"
               : "显示答案路径";
   elements.solutionHint.textContent = isDifference
     ? "在不同位置显示圆圈"
@@ -1366,8 +1480,8 @@ function updateGameUI() {
           ? "用浅色补全空白格"
           : isOneStroke
             ? "在线段旁标出步骤编号"
-            : isOddOne
-              ? "圈出每行中不同的图形"
+            : isNumberMaze
+              ? "标出从 START 到 GOAL 的唯一路线"
               : "打印时保留虚线路径";
   elements.generateLabel.textContent = {
     maze: "生成迷宫",
@@ -1376,7 +1490,7 @@ function updateGameUI() {
     pattern: "生成规律游戏",
     sudoku: "生成图形数独",
     "one-stroke": "生成一笔画",
-    "odd-one": "生成找异类"
+    "number-maze": "生成数字迷宫"
   }[state.gameType];
   elements.paperKicker.textContent = {
     maze: "LITTLE BRAIN / MAZE",
@@ -1385,7 +1499,7 @@ function updateGameUI() {
     pattern: "LITTLE BRAIN / PATTERN",
     sudoku: "LITTLE BRAIN / SHAPE SUDOKU",
     "one-stroke": "LITTLE BRAIN / ONE STROKE",
-    "odd-one": "LITTLE BRAIN / ODD ONE OUT"
+    "number-maze": "LITTLE BRAIN / NUMBER MAZE"
   }[state.gameType];
   elements.paperTitle.textContent = {
     maze: "找到通往终点的路",
@@ -1394,7 +1508,7 @@ function updateGameUI() {
     pattern: "观察规律，选出正确图形",
     sudoku: "完成图形数独",
     "one-stroke": "一笔画完所有线",
-    "odd-one": "找出唯一不同的图形"
+    "number-maze": "按数字跳到终点"
   }[state.gameType];
   elements.paperFooterText.textContent = {
     maze: "START 从绿色圆点开始",
@@ -1403,7 +1517,7 @@ function updateGameUI() {
     pattern: "从 A、B、C 中圈出正确答案",
     sudoku: "每行、每列、每个粗线宫格中的图形不能重复",
     "one-stroke": "从绿色起点开始，不抬笔、不重复经过线段",
-    "odd-one": "仔细比较形状、方向、大小与填充"
+    "number-maze": "只能向右或向下，每次跳当前数字对应的格数"
   }[state.gameType];
 }
 
@@ -1418,7 +1532,7 @@ function updatePaper() {
     pattern: `QUESTIONS ${String(patternQuestionCount()).padStart(2, "0")}`,
     sudoku: `GRID ${sudokuConfig().size} × ${sudokuConfig().size}`,
     "one-stroke": `EDGES ${String(state.oneStrokePuzzle?.edges.length || 0).padStart(2, "0")}`,
-    "odd-one": `QUESTIONS ${String(state.oddOneRows.length).padStart(2, "0")}`
+    "number-maze": `GRID ${state.numberMaze?.size || 0} × ${state.numberMaze?.size || 0} / MOVES ${String((state.numberMaze?.solution.length || 1) - 1).padStart(2, "0")}`
   }[state.gameType];
   document.documentElement.style.setProperty("--paper-scale", state.zoom);
   const paperPixelWidth = state.orientation === "portrait" ? 794 : 1123;
@@ -1434,7 +1548,7 @@ function updatePaper() {
     pattern: `规律游戏 · ${patternQuestionCount()} 题 · ${orientationLabel}`,
     sudoku: `图形数独 · ${sudokuConfig().size} × ${sudokuConfig().size} · ${orientationLabel}`,
     "one-stroke": `一笔画 · ${state.oneStrokePuzzle?.edges.length || 0} 条线 · ${orientationLabel}`,
-    "odd-one": `找异类 · ${state.oddOneRows.length} 题 · ${orientationLabel}`
+    "number-maze": `数字迷宫 · ${state.numberMaze?.size || 0} × ${state.numberMaze?.size || 0} · ${(state.numberMaze?.solution.length || 1) - 1} 步 · ${orientationLabel}`
   }[state.gameType];
   let printStyle = $("#printPageStyle");
   if (!printStyle) {
@@ -1486,9 +1600,9 @@ function generateCurrentGame(showNotice = false) {
   } else if (state.gameType === "one-stroke") {
     state.oneStrokePuzzle = createOneStrokePuzzle();
     renderOneStroke();
-  } else if (state.gameType === "odd-one") {
-    state.oddOneRows = createOddOneRows();
-    renderOddOne();
+  } else if (state.gameType === "number-maze") {
+    state.numberMaze = createNumberMaze();
+    renderNumberMaze();
   } else {
     generateMaze();
   }
@@ -1503,7 +1617,7 @@ function generateCurrentGame(showNotice = false) {
       pattern: "已生成新的规律游戏",
       sudoku: "已生成新的图形数独",
       "one-stroke": "已生成新的一笔画",
-      "odd-one": "已生成新的找异类图纸"
+      "number-maze": "已生成唯一解数字迷宫"
     }[state.gameType]);
   }
 }
@@ -1739,7 +1853,7 @@ function loadPreferences() {
   try {
     const preferences = JSON.parse(localStorage.getItem("mazepress-preferences"));
     if (!preferences) return;
-    if (["maze", "pattern", "sudoku", "one-stroke", "odd-one"].includes(preferences.gameType)) {
+    if (["maze", "pattern", "sudoku", "one-stroke", "number-maze"].includes(preferences.gameType)) {
       state.gameType = preferences.gameType;
     }
     if (DIFFICULTIES[preferences.difficulty]) setDifficulty(preferences.difficulty);

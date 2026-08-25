@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
   <title>小脑袋智慧屋</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20260825-2">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
@@ -57,14 +57,10 @@
             <span><strong>一笔画</strong><small>不抬笔走完线段</small></span>
             <i class="game-check" data-lucide="check"></i>
           </button>
-          <button class="game-option" type="button" data-game="odd-one">
-            <span class="game-option-icon"><i data-lucide="scan-search"></i></span>
-            <span><strong>找异类</strong><small>发现唯一不同</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
-          <button class="game-option coming-soon" type="button" disabled>
+          <button class="game-option" type="button" data-game="number-maze">
             <span class="game-option-icon"><i data-lucide="signpost-big"></i></span>
-            <span><strong>数字迷宫</strong><small>待实现</small></span>
+            <span><strong>数字迷宫</strong><small>按数字跳到终点</small></span>
+            <i class="game-check" data-lucide="check"></i>
           </button>
         </div>
       </section>
@@ -196,6 +192,6 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20260825-2"></script>
 </body>
 </html>
