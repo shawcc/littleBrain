@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20260825-2">
+  <link rel="stylesheet" href="./styles.css?v=20260825-3">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
@@ -36,32 +36,10 @@
       <section class="control-section game-section">
         <p class="eyebrow">选择游戏</p>
         <h1>今天一起玩什么？</h1>
-        <div class="game-grid" id="gameTypeControl">
-          <button class="game-option active" type="button" data-game="maze">
-            <span class="game-option-icon"><i data-lucide="route"></i></span>
-            <span><strong>迷宫</strong><small>找到正确路线</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
-          <button class="game-option" type="button" data-game="pattern">
-            <span class="game-option-icon"><i data-lucide="shapes"></i></span>
-            <span><strong>规律游戏</strong><small>发现图形规律</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
-          <button class="game-option" type="button" data-game="sudoku">
-            <span class="game-option-icon"><i data-lucide="grid-3x3"></i></span>
-            <span><strong>图形数独</strong><small>每行每列不重复</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
-          <button class="game-option" type="button" data-game="one-stroke">
-            <span class="game-option-icon"><i data-lucide="waypoints"></i></span>
-            <span><strong>一笔画</strong><small>不抬笔走完线段</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
-          <button class="game-option" type="button" data-game="number-maze">
-            <span class="game-option-icon"><i data-lucide="signpost-big"></i></span>
-            <span><strong>数字迷宫</strong><small>按数字跳到终点</small></span>
-            <i class="game-check" data-lucide="check"></i>
-          </button>
+        <div class="game-grid" id="gameTypeControl"></div>
+        <div class="game-profile" id="gameProfile" aria-live="polite">
+          <span id="gameAge">适合 4–8 岁</span>
+          <p id="gameSkills">主要锻炼：视觉追踪、路线规划、手眼协调</p>
         </div>
       </section>
 
@@ -192,6 +170,7 @@
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js?v=20260825-2"></script>
+  <script src="./puzzles.js?v=20260825-3"></script>
+  <script src="./app.js?v=20260825-3"></script>
 </body>
 </html>

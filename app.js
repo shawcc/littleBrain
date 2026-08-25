@@ -45,6 +45,77 @@ const SIDE_LABELS = {
   3: "左侧"
 };
 
+const BASE_GAMES = {
+  maze: {
+    title: "迷宫",
+    english: "MAZE",
+    age: "4–8岁",
+    skills: ["视觉追踪", "路线规划", "手眼协调"],
+    icon: "route",
+    paperTitle: "找到通往终点的路",
+    rule: "从绿色圆点开始，找到通往红色终点的路线",
+    solutionLabel: "显示答案路径",
+    solutionHint: "打印时保留虚线路径",
+    colorLabel: "线条颜色"
+  },
+  pattern: {
+    title: "规律游戏",
+    english: "PATTERN",
+    age: "5–9岁",
+    skills: ["模式识别", "顺序推理", "归纳判断"],
+    icon: "shapes",
+    paperTitle: "观察规律，选出正确图形",
+    rule: "从 A、B、C 中圈出正确答案",
+    solutionLabel: "显示正确答案",
+    solutionHint: "圈出每题的正确选项",
+    difficultyLabel: "题目数量"
+  },
+  sudoku: {
+    title: "图形数独",
+    english: "SHAPE SUDOKU",
+    age: "6–10岁",
+    skills: ["逻辑排除", "工作记忆", "视觉辨别"],
+    icon: "grid-3x3",
+    paperTitle: "完成图形数独",
+    rule: "每行、每列、每个粗线宫格中的图形不能重复",
+    solutionLabel: "显示完整答案",
+    solutionHint: "用浅色补全空白格",
+    difficultyLabel: "棋盘难度"
+  },
+  "one-stroke": {
+    title: "一笔画",
+    english: "ONE STROKE",
+    age: "7–12岁",
+    skills: ["空间规划", "图结构理解", "尝试纠错"],
+    icon: "waypoints",
+    paperTitle: "一笔画完所有线",
+    rule: "从绿色起点开始，不抬笔、不重复经过线段",
+    solutionLabel: "显示行走顺序",
+    solutionHint: "在线段旁标出步骤编号",
+    difficultyLabel: "图形复杂度"
+  },
+  "number-maze": {
+    title: "数字迷宫",
+    english: "NUMBER MAZE",
+    age: "7–12岁",
+    skills: ["数感", "步骤规划", "工作记忆"],
+    icon: "signpost-big",
+    paperTitle: "按数字跳到终点",
+    rule: "只能向右或向下，每次跳当前数字对应的格数",
+    solutionLabel: "显示答案路线",
+    solutionHint: "标出从 START 到 GOAL 的唯一路线",
+    difficultyLabel: "棋盘难度",
+    colorLabel: "数字颜色"
+  }
+};
+
+const GAME_CATALOG = {
+  ...BASE_GAMES,
+  ...(window.PuzzleLibrary?.GAMES || {})
+};
+
+const EXTRA_GAME_TYPES = new Set(Object.keys(window.PuzzleLibrary?.GAMES || {}));
+
 const state = {
   gameType: "maze",
   difficulty: "medium",
@@ -68,6 +139,7 @@ const state = {
   sudokuPuzzle: null,
   oneStrokePuzzle: null,
   numberMaze: null,
+  logicPuzzle: null,
   zoom: 0.76,
   maze: null
 };
@@ -103,8 +175,26 @@ const elements = {
   mazeMeta: $("#mazeMeta"),
   zoomValue: $("#zoomValue"),
   paperFooterText: $("#paperFooterText"),
+  gameAge: $("#gameAge"),
+  gameSkills: $("#gameSkills"),
   toast: $("#toast")
 };
+
+function renderGameCatalog() {
+  elements.gameType.innerHTML = Object.entries(GAME_CATALOG).map(([type, meta]) => `
+    <button class="game-option${type === state.gameType ? " active" : ""}" type="button" data-game="${type}">
+      <span class="game-option-icon"><i data-lucide="${meta.icon}"></i></span>
+      <span class="game-option-copy">
+        <span class="game-option-heading">
+          <strong>${meta.title}</strong>
+          <em>${meta.age}</em>
+        </span>
+        <small>${meta.skills.slice(0, 2).join(" · ")}</small>
+      </span>
+      <i class="game-check" data-lucide="check"></i>
+    </button>
+  `).join("");
+}
 
 function randomInt(max) {
   return Math.floor(Math.random() * max);
@@ -1407,7 +1497,12 @@ function renderNumberMaze() {
 }
 
 function renderCurrentGame() {
-  if (state.gameType === "difference") renderDifference();
+  if (EXTRA_GAME_TYPES.has(state.gameType)) {
+    elements.mazeSheet.innerHTML = window.PuzzleLibrary.render(state.logicPuzzle, {
+      showSolution: state.showSolution,
+      color: state.color
+    });
+  } else if (state.gameType === "difference") renderDifference();
   else if (state.gameType === "connect") renderConnect();
   else if (state.gameType === "pattern") renderPattern();
   else if (state.gameType === "sudoku") renderSudoku();
@@ -1417,115 +1512,31 @@ function renderCurrentGame() {
 }
 
 function updateGameUI() {
-  const isDifference = state.gameType === "difference";
-  const isConnect = state.gameType === "connect";
-  const isPattern = state.gameType === "pattern";
-  const isSudoku = state.gameType === "sudoku";
-  const isOneStroke = state.gameType === "one-stroke";
-  const isNumberMaze = state.gameType === "number-maze";
-  const needsImage = isDifference || isConnect;
+  const meta = GAME_CATALOG[state.gameType] || BASE_GAMES.maze;
   $$("#gameTypeControl [data-game]").forEach((button) => {
     button.classList.toggle("active", button.dataset.game === state.gameType);
   });
-  elements.imageSection.classList.toggle("is-hidden", isPattern || isSudoku || isOneStroke || isNumberMaze);
-  elements.imageRequirement.textContent = needsImage ? "必需" : "可选";
-  elements.uploadHint.textContent = isDifference
-    ? "分析画面并生成协调差异"
-    : isConnect
-      ? "提取主体轮廓并生成描点"
-      : "自动提取轮廓与主色";
-  elements.imageModeText.textContent = isDifference
-    ? "找不同素材已就绪"
-    : isConnect
-      ? "主体轮廓已就绪"
-      : "轮廓模式已启用";
-  elements.difficultyLabel.textContent = isDifference
-    ? "不同数量"
-    : isConnect
-      ? "连点数量"
-      : isPattern
-        ? "题目数量"
-        : isSudoku
-          ? "棋盘难度"
-          : isOneStroke
-            ? "图形复杂度"
-            : isNumberMaze
-              ? "棋盘难度"
-              : "难度";
-  elements.colorLabel.textContent = isDifference
-    ? "答案标记色"
-    : isNumberMaze
-      ? "数字颜色"
-      : "图形颜色";
-  elements.solutionLabel.textContent = isDifference
-    ? "显示答案标记"
-    : isConnect
-      ? "显示完整轮廓"
-      : isPattern
-        ? "显示正确答案"
-        : isSudoku
-          ? "显示完整答案"
-          : isOneStroke
-            ? "显示行走顺序"
-            : isNumberMaze
-              ? "显示答案路线"
-              : "显示答案路径";
-  elements.solutionHint.textContent = isDifference
-    ? "在不同位置显示圆圈"
-    : isConnect
-      ? "打印时连接全部数字点"
-      : isPattern
-        ? "圈出每题的正确选项"
-        : isSudoku
-          ? "用浅色补全空白格"
-          : isOneStroke
-            ? "在线段旁标出步骤编号"
-            : isNumberMaze
-              ? "标出从 START 到 GOAL 的唯一路线"
-              : "打印时保留虚线路径";
-  elements.generateLabel.textContent = {
-    maze: "生成迷宫",
-    difference: "生成找不同",
-    connect: "生成连点成画",
-    pattern: "生成规律游戏",
-    sudoku: "生成图形数独",
-    "one-stroke": "生成一笔画",
-    "number-maze": "生成数字迷宫"
-  }[state.gameType];
-  elements.paperKicker.textContent = {
-    maze: "LITTLE BRAIN / MAZE",
-    difference: "LITTLE BRAIN / SPOT THE DIFFERENCE",
-    connect: "LITTLE BRAIN / CONNECT THE DOTS",
-    pattern: "LITTLE BRAIN / PATTERN",
-    sudoku: "LITTLE BRAIN / SHAPE SUDOKU",
-    "one-stroke": "LITTLE BRAIN / ONE STROKE",
-    "number-maze": "LITTLE BRAIN / NUMBER MAZE"
-  }[state.gameType];
-  elements.paperTitle.textContent = {
-    maze: "找到通往终点的路",
-    difference: `找出 ${differenceCount()} 处不同`,
-    connect: `按顺序连接 1–${connectPointCount()}`,
-    pattern: "观察规律，选出正确图形",
-    sudoku: "完成图形数独",
-    "one-stroke": "一笔画完所有线",
-    "number-maze": "按数字跳到终点"
-  }[state.gameType];
-  elements.paperFooterText.textContent = {
-    maze: "START 从绿色圆点开始",
-    difference: "仔细观察两张图片，把不同之处圈出来",
-    connect: "从 1 开始，最后把终点连回 1",
-    pattern: "从 A、B、C 中圈出正确答案",
-    sudoku: "每行、每列、每个粗线宫格中的图形不能重复",
-    "one-stroke": "从绿色起点开始，不抬笔、不重复经过线段",
-    "number-maze": "只能向右或向下，每次跳当前数字对应的格数"
-  }[state.gameType];
+  elements.imageSection.classList.toggle("is-hidden", state.gameType !== "maze");
+  elements.imageRequirement.textContent = "可选";
+  elements.uploadHint.textContent = "自动提取轮廓与主色";
+  elements.imageModeText.textContent = "轮廓模式已启用";
+  elements.difficultyLabel.textContent = meta.difficultyLabel || "棋盘难度";
+  elements.colorLabel.textContent = meta.colorLabel || "主题颜色";
+  elements.solutionLabel.textContent = meta.solutionLabel;
+  elements.solutionHint.textContent = meta.solutionHint;
+  elements.generateLabel.textContent = `生成${meta.title}`;
+  elements.paperKicker.textContent = `LITTLE BRAIN / ${meta.english}`;
+  elements.paperTitle.textContent = state.gameType === "maze" ? state.titleText : meta.paperTitle;
+  elements.paperFooterText.textContent = meta.rule;
+  elements.gameAge.textContent = `适合 ${meta.age}`;
+  elements.gameSkills.textContent = `主要锻炼：${meta.skills.join("、")}`;
 }
 
 function updatePaper() {
   elements.paper.classList.toggle("landscape", state.orientation === "landscape");
   elements.paper.classList.toggle("portrait", state.orientation === "portrait");
   elements.paperHeader.classList.toggle("is-hidden", !state.showTitle);
-  elements.paperDifficulty.textContent = {
+  const standardDifficulty = {
     maze: `DIFFICULTY 0${DIFFICULTIES[state.difficulty].level} / 04`,
     difference: `DIFFERENCES ${String(differenceCount()).padStart(2, "0")}`,
     connect: `DOTS ${String(connectPointCount()).padStart(2, "0")}`,
@@ -1534,6 +1545,9 @@ function updatePaper() {
     "one-stroke": `EDGES ${String(state.oneStrokePuzzle?.edges.length || 0).padStart(2, "0")}`,
     "number-maze": `GRID ${state.numberMaze?.size || 0} × ${state.numberMaze?.size || 0} / MOVES ${String((state.numberMaze?.solution.length || 1) - 1).padStart(2, "0")}`
   }[state.gameType];
+  elements.paperDifficulty.textContent = EXTRA_GAME_TYPES.has(state.gameType)
+    ? `LEVEL 0${DIFFICULTIES[state.difficulty].level} / 04 · GRID ${window.PuzzleLibrary.summary(state.logicPuzzle)}`
+    : standardDifficulty;
   document.documentElement.style.setProperty("--paper-scale", state.zoom);
   const paperPixelWidth = state.orientation === "portrait" ? 794 : 1123;
   document.documentElement.style.setProperty("--paper-scaled-width", `${paperPixelWidth * state.zoom}px`);
@@ -1541,7 +1555,7 @@ function updatePaper() {
   const { cols, rows } = dimensions();
   const orientationLabel = state.orientation === "portrait" ? "A4 纵向" : "A4 横向";
   const shapeLabel = state.image ? "图片轮廓" : SHAPES[state.shape];
-  elements.mazeMeta.textContent = {
+  const standardMeta = {
     maze: `${DIFFICULTIES[state.difficulty].label} · ${cols} × ${rows} · ${shapeLabel} · ${orientationLabel}`,
     difference: `找不同 · ${differenceCount()} 处 · ${orientationLabel}`,
     connect: `连点成画 · ${connectPointCount()} 点 · ${orientationLabel}`,
@@ -1550,6 +1564,10 @@ function updatePaper() {
     "one-stroke": `一笔画 · ${state.oneStrokePuzzle?.edges.length || 0} 条线 · ${orientationLabel}`,
     "number-maze": `数字迷宫 · ${state.numberMaze?.size || 0} × ${state.numberMaze?.size || 0} · ${(state.numberMaze?.solution.length || 1) - 1} 步 · ${orientationLabel}`
   }[state.gameType];
+  const gameMeta = GAME_CATALOG[state.gameType] || BASE_GAMES.maze;
+  elements.mazeMeta.textContent = EXTRA_GAME_TYPES.has(state.gameType)
+    ? `${gameMeta.title} · ${gameMeta.age} · ${DIFFICULTIES[state.difficulty].label} · ${orientationLabel}`
+    : standardMeta;
   let printStyle = $("#printPageStyle");
   if (!printStyle) {
     printStyle = document.createElement("style");
@@ -1569,7 +1587,10 @@ function generateMaze() {
 }
 
 function generateCurrentGame(showNotice = false) {
-  if (state.gameType === "difference" || state.gameType === "connect") {
+  if (EXTRA_GAME_TYPES.has(state.gameType)) {
+    state.logicPuzzle = window.PuzzleLibrary.create(state.gameType, state.difficulty);
+    renderCurrentGame();
+  } else if (state.gameType === "difference" || state.gameType === "connect") {
     if (!state.image) {
       if (state.gameType === "difference") {
         state.differenceImage = "";
@@ -1610,7 +1631,7 @@ function generateCurrentGame(showNotice = false) {
   updatePaper();
   savePreferences();
   if (showNotice) {
-    showToast({
+    const notice = {
       maze: "已生成新的迷宫图纸",
       difference: "已生成新的找不同图纸",
       connect: "已生成新的连点成画",
@@ -1618,7 +1639,8 @@ function generateCurrentGame(showNotice = false) {
       sudoku: "已生成新的图形数独",
       "one-stroke": "已生成新的一笔画",
       "number-maze": "已生成唯一解数字迷宫"
-    }[state.gameType]);
+    }[state.gameType];
+    showToast(notice || `已生成新的${GAME_CATALOG[state.gameType].title}`);
   }
 }
 
@@ -1853,7 +1875,7 @@ function loadPreferences() {
   try {
     const preferences = JSON.parse(localStorage.getItem("mazepress-preferences"));
     if (!preferences) return;
-    if (["maze", "pattern", "sudoku", "one-stroke", "number-maze"].includes(preferences.gameType)) {
+    if (GAME_CATALOG[preferences.gameType]) {
       state.gameType = preferences.gameType;
     }
     if (DIFFICULTIES[preferences.difficulty]) setDifficulty(preferences.difficulty);
@@ -2008,6 +2030,7 @@ window.addEventListener("resize", () => {
   fitPage();
 });
 
+renderGameCatalog();
 loadPreferences();
 elements.orientation.value = state.orientation;
 elements.solution.checked = state.showSolution;
